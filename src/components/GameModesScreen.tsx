@@ -125,10 +125,10 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
     },
     {
       id: 'training' as GameMode,
-      title: language === 'es' ? 'Entrenador y Práctica' : 'Coach & Training',
-      desc: language === 'es' ? 'Ejercicios interactivos para finales, entrenamiento de coordenadas y estructuras de apertura.' : 'Interactive chess drills for endgames, coordinate training, and structural openings.',
+      title: language === 'es' ? 'Entrenador Codo a Codo' : 'Coach Training Mode',
+      desc: language === 'es' ? 'Juega codo a codo con tu Gran Maestro. Te explica la mejor jugada y por qué es superior en cada turno.' : 'Play side-by-side with your Grandmaster coach. Explains the best next move and why in every turn.',
       icon: 'school',
-      badge: language === 'es' ? 'Academia' : 'Academy',
+      badge: language === 'es' ? 'Codo a Codo' : 'Side-by-Side',
     },
   ];
 

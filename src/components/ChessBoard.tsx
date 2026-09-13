@@ -21,6 +21,8 @@ interface ChessBoardProps {
   onReturnHome: () => void;
   language: string;
   gameMode?: string;
+  coachHint?: { from: string; to: string; san: string } | null;
+  showCoachHint?: boolean;
 }
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({
@@ -41,6 +43,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   onReturnHome,
   language,
   gameMode,
+  coachHint,
+  showCoachHint,
 }) => {
   const [promotingMove, setPromotingMove] = useState<{ from: string; to: string } | null>(null);
 
@@ -156,9 +160,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const isOnlineGame = gameMode === 'online';
             const isSquareSelected = selectedSquare === squareName;
             const isPossibleMove = possibleMoves.includes(squareName);
-            const isLastMoveFrom = isOnlineGame && lastMove && lastMove.from === squareName;
-            const isLastMoveTo = isOnlineGame && lastMove && lastMove.to === squareName;
+            const isLastMoveFrom = (isOnlineGame || settings.highlightLastMove) && lastMove && lastMove.from === squareName;
+            const isLastMoveTo = (isOnlineGame || settings.highlightLastMove) && lastMove && lastMove.to === squareName;
             const isCheckSquare = checkSquare === squareName;
+            const isCoachHintFrom = Boolean(showCoachHint && coachHint && coachHint.from === squareName);
+            const isCoachHintTo = Boolean(showCoachHint && coachHint && coachHint.to === squareName);
 
             // Compute background color of the square
             const squareBaseColor = getSquareColor(originalFileIdx, originalRankIdx);
@@ -172,15 +178,35 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(e, squareName)}
               >
+                {/* Coach Hint Origin Square Highlight */}
+                {isCoachHintFrom && (
+                  <div className="absolute inset-0 bg-cyan-400/35 ring-4 ring-cyan-400 ring-inset pointer-events-none z-15 animate-pulse flex items-start justify-start p-1">
+                    <span className="bg-cyan-500 text-neutral-950 font-bold text-[9px] px-1 py-0.2 rounded shadow-md flex items-center gap-0.5">
+                      <span className="material-symbols-outlined text-[10px]">school</span>
+                      <span>HINT</span>
+                    </span>
+                  </div>
+                )}
+
+                {/* Coach Hint Destination Square Highlight */}
+                {isCoachHintTo && (
+                  <div className="absolute inset-0 bg-emerald-400/40 ring-4 ring-emerald-400 ring-inset pointer-events-none z-15 flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-full bg-emerald-500 ring-4 ring-emerald-300 animate-ping opacity-60 pointer-events-none" />
+                    <div className="w-7 h-7 rounded-full bg-emerald-500 shadow-lg flex items-center justify-center z-16 pointer-events-none">
+                      <span className="material-symbols-outlined text-neutral-950 text-sm font-black">arrow_downward</span>
+                    </div>
+                  </div>
+                )}
+
                 {/* Last Move Origin Square Highlight */}
-                {isLastMoveFrom && (
+                {isLastMoveFrom && !isCoachHintFrom && (
                   <div className="absolute inset-0 bg-amber-400/35 border-2 border-dashed border-amber-500/80 pointer-events-none flex items-center justify-center">
                     <div className="w-2.5 h-2.5 rounded-full bg-amber-500/90 shadow-sm" />
                   </div>
                 )}
 
                 {/* Last Move Destination Square Highlight */}
-                {isLastMoveTo && (
+                {isLastMoveTo && !isCoachHintTo && (
                   <div className="absolute inset-0 bg-amber-400/50 ring-2 ring-amber-400 ring-inset pointer-events-none">
                     <div className="absolute inset-0 border-2 border-amber-300 animate-ping opacity-60" />
                   </div>

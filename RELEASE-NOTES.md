@@ -1,40 +1,39 @@
-# Release Notes - Material Chess v10.0
+# Release Notes - ChessLab
 
-Welcome to **Material Chess v10.0**! This update introduces a stunning visual redesign under Material Design 3 principles, outstanding compatibility with the new **Light Mode**, and seamless navigation that optimizes both your touch and desktop experiences.
+## 🎓 Release Notes - Version 1.4.0 (2026-09-13)
 
-Here is a detailed breakdown of the new features, enhancements, and optimizations included in this release.
-
----
-
-## 🎨 Full Light Mode Compatibility
-We have completely redesigned the interface elements to ensure the experience is just as immersive, beautiful, and readable under daylight:
-- **Adaptive Header**: The top bar (`TopNavBar`) now transitions smoothly between an elegant semi-transparent white (`bg-white/95`) with subtle borders and the classic dark Slate, featuring fluid 300ms color transitions.
-- **Superior Contrast & Readability (`.header-container`)**:
-  - Implemented advanced CSS logic to dynamically detect the active theme on the document root.
-  - The header title ("Material Chess") intelligently adjusts its contrast to guarantee impeccable readability on any background.
-- **Refined Navigation Bar**: Tabs and buttons for game modes, the chessboard, settings, and profile screens now adopt a soft, clean gray palette in light mode, highlighting the selected tab with fine shadows and high-fidelity blue typography.
-- **Live Connection Badge**: The real-time status indicator ("Live Arena") aesthetically adapts to light mode with crisp, low-contrast borders.
+Welcome to **ChessLab v1.4.0**! This milestone release introduces the interactive **Coach Training Mode** for side-by-side Grandmaster mentorship and **Custom Match Durations** for online private lobbies.
 
 ---
 
-## 🗺️ Smart & Fluid Navigation
-A unified navigation controller has been structured to retain active screen histories:
-- **Automated Return Flow**: The application now precisely remembers your preceding screen (`previousScreen`). Upon exiting secondary menus like **Settings**, you will immediately return to your exact prior context (whether it was an active chess match or the game lobby).
-- **Simplified Controls**: We removed the redundant "Close" buttons from the top panels, leaving the **Back** button as the single clean, intuitive action. This reduces visual clutter and maximizes the active interactive area.
+### ♟️ Coach Training Module (Side-by-Side Mentorship)
+Learn to play chess with real-time feedback from Grandmaster Coach Anya:
+- **Side-by-Side Interactive Mentorship**: Play as White against Coach Anya (Black) on a relaxed 20-minute mentor clock.
+- **Real-Time Move Recommendations**: On every turn, the engine evaluates the position to identify the optimal move based on center domination, tactical strikes, king safety, and piece mobility.
+- **Pedagogical "Why It's the Best Move" Explanations**: 
+  - Every suggested move breaks down clear tactical reasons for why it is superior to alternatives.
+  - Connected via server-side Google GenAI (Gemini) integration for natural language Grandmaster pedagogical tips.
+- **Visual Board Hints**: Origin and destination squares highlight with emerald rings and star markers when hint mode is enabled.
+- **1-Click Move Execution**: Hit "Play Recommended Move" to execute the coach's suggestion immediately.
+- **In-Game Commentary**: The coach explains their moves and provides tailored feedback on player decisions.
 
 ---
 
-## ⚙️ Persistence & Synchronization
-- **Theme Propagation on DOM**: The theme toggler now reactively synchronizes `.dark` and `.light` classes directly on the root `<html>` element, ensuring global CSS variables and Tailwind utilities respond instantaneously.
-- **Local Persistence**: Your settings (language, visual theme, engine analysis level) are automatically saved to client-side cookies, keeping your preferences ready for your next session.
+### ⏱️ Custom Match Duration for Online Play
+- **Lobby Duration Selector**: When creating a private game in the Online Arena, hosts can now customize the match clock to 1, 3, 5, 10, 15, 20, 30, or 60 minutes.
+- **Synchronized WebSocket Clocks**: Time controls synchronize across host and challenger devices, ensuring both players share identical match clocks and time limits.
+- **Beginner-Friendly**: Solves the previous 10-minute constraint by allowing longer sessions for new players and shorter blitz/bullet controls for experienced players.
 
 ---
 
-## 🛠️ Bug Fixes & Minor Adjustments
-- Fixed border contrast and texture styling on the user profile avatar in light theme.
-- Added explicit `cursor-pointer` states and micro-interactions (`active:scale-95`) to enhance cursor and touch feedback in desktop and mobile browsers.
-- Cleaned and optimized the TypeScript project linter, ensuring 100% warning-free compilation builds.
+## 🎨 Previous Releases
 
----
+### Release Notes - Version 1.3.0
+- **Dedicated Analysis Toolbar**: Added control panel for engine evaluation toggle, position reset, board clear, board flip, and 1-click FEN/PGN clipboard export.
+- **FEN / PGN Position Loader**: Import custom FEN strings or complete PGN games with presets for classical openings and historic endgames.
+- **Master Opening Explorer**: Real-time opening detection with ECO codes and interactive candidate moves.
 
-*Thank you for playing on Material Chess! May your tactics be sharp and your victories absolute.*
+### Release Notes - Material Chess v10.0
+- **Full Light Mode Compatibility**: Adaptive header transitions and enhanced contrast under daylight.
+- **Smart Navigation**: Retains previous screen state and provides streamlined single-action back buttons.
+- **Persistence**: Cookie-backed preferences for theme, difficulty, and language.

@@ -3,6 +3,22 @@ import path from 'path';
 import http from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
+import { GoogleGenAI } from '@google/genai';
+
+let geminiClient: GoogleGenAI | null = null;
+function getGemini(): GoogleGenAI | null {
+  if (!geminiClient && process.env.GEMINI_API_KEY) {
+    geminiClient = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return geminiClient;
+}
 
 interface PlayerSession {
   nickname: string;
@@ -32,9 +48,58 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
+  app.use(express.json());
+
   // Health check endpoint
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', activeGames: games.size });
+  });
+
+  // AI Grandmaster Coach Mentorship Explanation endpoint
+  app.post('/api/coach/explain', async (req, res) => {
+    try {
+      const { fen, moveSan, moveFrom, moveTo, turn, language = 'en', category, fallbackExplanation } = req.body;
+      const ai = getGemini();
+
+      if (!ai) {
+        // Return fallback if Gemini API key is not configured
+        return res.json({
+          source: 'rule_engine',
+          explanation: fallbackExplanation || (language === 'es' ? 'Buena jugada posicional para mejorar la coordinación de tus piezas.' : 'Good positional move to improve piece coordination.'),
+        });
+      }
+
+      const prompt = `You are Grandmaster Anya, an encouraging and world-class chess mentor.
+You are playing side-by-side with your student and explaining the best next move.
+Board position (FEN): ${fen}
+Recommended best move: ${moveSan} (from ${moveFrom} to ${moveTo})
+Turn: ${turn === 'w' ? 'White' : 'Black'}
+Tactical Category: ${category || 'tactics'}
+Language to respond in: ${language === 'es' ? 'Spanish (Español)' : 'English'}
+
+Write exactly 2 concise, pedagogical sentences explaining:
+1. What this move achieves directly (control of center, piece development, king safety, or tactical advantage).
+2. WHY it is the best next movement forward for the student compared to passive alternatives.
+Do NOT use jargon without quick explanation. Speak with warmth and clarity as a friendly mentor.`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: prompt,
+      });
+
+      const explanation = response.text?.trim() || fallbackExplanation;
+
+      res.json({
+        source: 'gemini',
+        explanation,
+      });
+    } catch (err: any) {
+      console.warn('[Coach AI] Gemini explanation error, falling back to rule engine:', err?.message);
+      res.json({
+        source: 'fallback',
+        explanation: req.body?.fallbackExplanation || 'Solid tactical movement that improves your piece activity and center pressure.',
+      });
+    }
   });
 
   // Create HTTP server

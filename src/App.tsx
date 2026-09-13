@@ -33,6 +33,8 @@ import { PuzzleModule } from './components/PuzzleModule';
 import { VersionControlModal } from './components/VersionControlModal';
 import { AnalysisToolbar } from './components/AnalysisToolbar';
 import { AnalysisLoadModal } from './components/AnalysisLoadModal';
+import { CoachMentorCard } from './components/CoachMentorCard';
+import { CoachMoveRecommendation, getCoachBestMove } from './services/coachEngine';
 import { parsePgnGames, safelyLoadPgn } from './utils/pgnParser';
 
 // Custom lightweight sound synthesiser using Web Audio API
@@ -277,6 +279,14 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     { id: 'welcome', sender: 'Coach AI', text: 'Welcome to the Chess Academy! I am your AI grandmaster coach. Move any piece and I will evaluate your tactics in real-time.', timestamp: '19:20' },
   ]);
+
+  // Coach Training Mentorship States
+  const [coachRecommendation, setCoachRecommendation] = useState<CoachMoveRecommendation | null>(null);
+  const [isCoachAnalyzing, setIsCoachAnalyzing] = useState(false);
+  const [coachAiExplanation, setCoachAiExplanation] = useState<string | null>(null);
+  const [isCoachAiLoading, setIsCoachAiLoading] = useState(false);
+  const [showCoachHint, setShowCoachHint] = useState(true);
+  const [lastCoachCommentary, setLastCoachCommentary] = useState<string | null>(null);
 
   // Matchmaking Timer and Timeout Hook (2 minutes limit)
   useEffect(() => {
@@ -750,7 +760,23 @@ export default function App() {
         selectedIdx = 0; // Absolute best
       }
 
-      const bestChoice = evaluatedMoves[selectedIdx]?.move || moves[Math.floor(Math.random() * moves.length)];
+      let bestChoice: any = null;
+
+      if (gameMode === 'training') {
+        const coachRec = getCoachBestMove(chess);
+        if (coachRec) {
+          bestChoice = moves.find(m => m.from === coachRec.from && m.to === coachRec.to) || moves[0];
+          const commentary = settings.language === 'es'
+            ? `El entrenador jugó ${coachRec.san} (${coachRec.categoryLabelEs}): ${coachRec.whyBestEs[0] || 'Para disputar el centro y movilizar piezas.'}`
+            : `Coach played ${coachRec.san} (${coachRec.categoryLabelEn}): ${coachRec.whyBestEn[0] || 'Contesting the center and improving piece coordination.'}`;
+          setLastCoachCommentary(commentary);
+          addCoachMessage(commentary);
+        }
+      }
+
+      if (!bestChoice) {
+        bestChoice = evaluatedMoves[selectedIdx]?.move || moves[Math.floor(Math.random() * moves.length)];
+      }
 
       if (bestChoice) {
         // Execute move
@@ -784,19 +810,21 @@ export default function App() {
         if (chess.inCheck()) {
           playChessSound('check', settings.soundEffects);
           addCoachMessage(settings.language === 'es' 
-            ? '¡Ten cuidado! El ordenador ha puesto a tu rey en jaque.' 
-            : 'Be careful! The computer has put your king in check!');
+            ? '¡Ten cuidado! El entrenador/ordenador ha puesto a tu rey en jaque.' 
+            : 'Be careful! The coach/computer has put your king in check!');
         }
 
         // Coach comments
-        if (bestChoice.captured) {
-          addCoachMessage(settings.language === 'es' 
-            ? `¡El ordenador ha capturado tu ${bestChoice.captured.toUpperCase()}! Busca contraataques defensivos.` 
-            : `The computer captured your ${bestChoice.captured.toUpperCase()}! Look for defensive counters.`);
-        } else if (san.includes('#')) {
-          addCoachMessage(settings.language === 'es' 
-            ? 'Jaque mate. ¡Más suerte la próxima vez!' 
-            : 'Checkmate. Better luck next time!');
+        if (gameMode !== 'training') {
+          if (bestChoice.captured) {
+            addCoachMessage(settings.language === 'es' 
+              ? `¡El ordenador ha capturado tu ${bestChoice.captured.toUpperCase()}! Busca contraataques defensivos.` 
+              : `The computer captured your ${bestChoice.captured.toUpperCase()}! Look for defensive counters.`);
+          } else if (san.includes('#')) {
+            addCoachMessage(settings.language === 'es' 
+              ? 'Jaque mate. ¡Más suerte la próxima vez!' 
+              : 'Checkmate. Better luck next time!');
+          }
         }
 
         updateEngineState();
@@ -807,12 +835,65 @@ export default function App() {
     }, 700 + Math.random() * 500); // realistic think timer
   };
 
-  // Run AI movement automatically when turn changes to Black and Game Mode is VS Computer
+  // Run AI movement automatically when turn changes to Black and Game Mode is VS Computer or Training
   useEffect(() => {
-    if (gameMode === 'computer' && activeTurn === 'b' && gameStatus === 'active') {
+    if ((gameMode === 'computer' || gameMode === 'training') && activeTurn === 'b' && gameStatus === 'active') {
       triggerComputerMove();
     }
   }, [activeTurn, gameMode, gameStatus]);
+
+  // Update Coach Recommendation when in Training mode on White's turn
+  useEffect(() => {
+    if (gameMode !== 'training' || activeTurn !== 'w' || gameStatus !== 'active') {
+      return;
+    }
+
+    const currentChess = chessRef.current;
+    if (!currentChess) return;
+
+    setIsCoachAnalyzing(true);
+    setCoachAiExplanation(null);
+
+    const rec = getCoachBestMove(currentChess);
+    setCoachRecommendation(rec);
+    setIsCoachAnalyzing(false);
+
+    if (rec) {
+      // Asynchronously query server for deeper Grandmaster explanation
+      setIsCoachAiLoading(true);
+      fetch('/api/coach/explain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fen: currentChess.fen(),
+          moveSan: rec.san,
+          moveFrom: rec.from,
+          moveTo: rec.to,
+          turn: 'w',
+          language: settings.language,
+          category: rec.category,
+          fallbackExplanation: settings.language === 'es' ? rec.whyBestEs.join(' ') : rec.whyBestEn.join(' '),
+        }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data && data.explanation) {
+            setCoachAiExplanation(data.explanation);
+          }
+        })
+        .catch((err) => {
+          console.warn('[Coach AI] Failed to fetch explanation from server:', err);
+        })
+        .finally(() => {
+          setIsCoachAiLoading(false);
+        });
+    }
+  }, [activeTurn, gameMode, gameStatus, historyStack.length, settings.language]);
+
+  const handlePlayCoachMove = () => {
+    if (!coachRecommendation || gameStatus !== 'active' || activeTurn !== 'w') return;
+    handleMove(coachRecommendation.from, coachRecommendation.to, coachRecommendation.promotion);
+  };
 
   // Helper to simulate Engine evaluation values
   const simulateEngineAnalysis = (fen: string, playerColor: 'w' | 'b') => {
@@ -961,6 +1042,19 @@ export default function App() {
         addCoachMessage(settings.language === 'es' 
           ? `¡Captura! Capturaste su ${moveResult.captured?.toUpperCase()}. Gran ventaja.` 
           : `Capture! You captured their ${moveResult.captured?.toUpperCase()}. Great advantage.`);
+      }
+
+      // Coach Training Mentor evaluation for user's move
+      if (gameMode === 'training' && turn === 'w' && coachRecommendation) {
+        if (coachRecommendation.from === from && coachRecommendation.to === to) {
+          addCoachMessage(settings.language === 'es'
+            ? `¡Excelente decisión! Has jugado ${coachRecommendation.san}: ${coachRecommendation.whyBestEs[0] || 'La mejor jugada del tablero.'}`
+            : `Excellent decision! You played ${coachRecommendation.san}: ${coachRecommendation.whyBestEn[0] || 'The best move on the board.'}`);
+        } else {
+          addCoachMessage(settings.language === 'es'
+            ? `Has jugado ${san}. El entrenador recomendaba ${coachRecommendation.san}, pero tu jugada mantiene la posición interesante.`
+            : `You played ${san}. Coach recommended ${coachRecommendation.san}, but your move keeps the position interesting.`);
+        }
       }
 
       // Swap clock turns
@@ -1790,6 +1884,26 @@ export default function App() {
       addCoachMessage(settings.language === 'es'
         ? 'Partida Pass & Play iniciada localmente. ¡Invita a un amigo!'
         : 'New Pass & Play match started locally. Grab a friend!');
+    } else if (mode === 'training') {
+      setWhitePlayer({
+        name: userProfile.name,
+        rating: playerStats.currentRating,
+        avatar: userProfile.avatar,
+      });
+      setBlackPlayer({
+        name: settings.language === 'es' ? 'GM Anya (Entrenador)' : 'GM Anya (Coach)',
+        rating: 2650,
+        avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=120',
+        isComputer: true,
+      });
+      setWhiteTime(1200); // 20 minutes relaxed training clock
+      setBlackTime(1200);
+      setShowCoachHint(true);
+      setLastCoachCommentary(null);
+
+      addCoachMessage(settings.language === 'es'
+        ? '¡Bienvenido al Entrenamiento con Entrenador! Jugaré codo a codo contigo con las piezas negras. En cada jugada, te mostraré el mejor movimiento y te explicaré por qué. ¡A divertirse aprendiendo!'
+        : 'Welcome to Coach Training! I am playing side-by-side with you as your sparring mentor. On each move, I will highlight the best move forward and explain why. Let us learn together!');
     }
 
     changeScreen('game');
@@ -2053,6 +2167,23 @@ export default function App() {
                 </div>
               )}
 
+              {/* Coach Training Mentor Card - Side by side mentorship */}
+              {gameMode === 'training' && (
+                <CoachMentorCard
+                  recommendation={coachRecommendation}
+                  isAnalyzing={isCoachAnalyzing}
+                  aiExplanation={coachAiExplanation}
+                  isLoadingAi={isCoachAiLoading}
+                  showHintOnBoard={showCoachHint}
+                  onToggleHint={() => setShowCoachHint(!showCoachHint)}
+                  onPlayRecommendedMove={handlePlayCoachMove}
+                  turn={turn}
+                  isCoachTurn={activeTurn === 'b'}
+                  lastCoachCommentary={lastCoachCommentary}
+                  language={settings.language}
+                />
+              )}
+
               <ChessBoard
                 board={board}
                 turn={turn}
@@ -2071,6 +2202,8 @@ export default function App() {
                 onReturnHome={() => changeScreen('modes')}
                 language={settings.language}
                 gameMode={gameMode}
+                coachHint={coachRecommendation ? { from: coachRecommendation.from, to: coachRecommendation.to, san: coachRecommendation.san } : null}
+                showCoachHint={showCoachHint && gameMode === 'training' && activeTurn === 'w'}
               />
 
               <BottomToolbar

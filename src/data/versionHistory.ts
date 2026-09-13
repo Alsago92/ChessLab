@@ -14,9 +14,48 @@ export interface VersionInfo {
   changes: VersionChange[];
 }
 
-export const CURRENT_VERSION = '1.3.0';
+export const CURRENT_VERSION = '1.4.0';
 
 export const VERSION_HISTORY: VersionInfo[] = [
+  {
+    version: '1.4.0',
+    date: '2026-09-13',
+    title: {
+      en: 'Coach Training Mentorship Module & Custom Online Match Durations',
+      es: 'Módulo de Entrenamiento con Entrenador y Duración Personalizada de Partidas Online',
+    },
+    type: 'minor',
+    isCurrent: true,
+    changes: [
+      {
+        category: 'feature',
+        icon: 'school',
+        title: { en: 'Coach Training Side-by-Side Mode', es: 'Modo de Entrenamiento Codo a Codo' },
+        description: {
+          en: 'Play side-by-side with Grandmaster Coach Anya. Offers real-time best move recommendations, visual board star indicators, and tactical category badges.',
+          es: 'Juega codo a codo con la Gran Maestra Anya. Recibe recomendaciones de la mejor jugada en tiempo real, indicadores visuales de estrella y categorías tácticas.',
+        },
+      },
+      {
+        category: 'feature',
+        icon: 'psychology',
+        title: { en: 'Pedagogical "Why It\'s Best" Explanations', es: 'Explicaciones Pedagógicas de Por Qué es la Mejor Jugada' },
+        description: {
+          en: 'Instructive tactical and strategic reasons for every suggested move, backed by server-side Gemini AI for deep natural-language Grandmaster advice.',
+          es: 'Razones tácticas y estratégicas claras para cada jugada recomendada, complementadas con IA Gemini en el servidor para consejos de Gran Maestro.',
+        },
+      },
+      {
+        category: 'feature',
+        icon: 'timer',
+        title: { en: 'Custom Online Match Durations', es: 'Duración Personalizada en Partidas Online' },
+        description: {
+          en: 'Host players can configure match timers from 1 to 60 minutes for private lobbies, making matches accessible for beginners and standard clocks.',
+          es: 'El creador de la sala puede elegir la duración de la partida entre 1 y 60 minutos, ideal para jugadores principiantes o controles de tiempo clásicos.',
+        },
+      },
+    ],
+  },
   {
     version: '1.3.0',
     date: '2026-07-24',
@@ -25,7 +64,7 @@ export const VERSION_HISTORY: VersionInfo[] = [
       es: 'Módulo Completo de Tablero de Análisis con Explorador de Aperturas y Carga FEN/PGN',
     },
     type: 'minor',
-    isCurrent: true,
+    isCurrent: false,
     changes: [
       {
         category: 'feature',

@@ -1,6 +1,6 @@
 {
   "name": "ChessLab",
-  "description": "A modern, full-featured Chess application dashboard with interactive gameplay, online arena, engine analysis, tactical puzzles, and player statistics.",
+  "description": "A modern, full-featured Chess application dashboard with interactive gameplay, online arena with custom match duration, Coach Training module with side-by-side Grandmaster mentorship and pedagogical move explanations, engine analysis, and tactical puzzles.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
