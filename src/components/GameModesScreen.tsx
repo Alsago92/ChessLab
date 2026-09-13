@@ -11,11 +11,18 @@ interface GameModesScreenProps {
   setSelectedDifficulty: (level: number) => void;
   language: string;
   // WebSocket props
-  onWebSocketAction: (action: { type: 'create' | 'join' | 'cancel', nickname: string, gameId?: string, preferredColor?: 'w' | 'b' | 'random' }) => void;
+  onWebSocketAction: (action: { 
+    type: 'create' | 'join' | 'cancel'; 
+    nickname: string; 
+    gameId?: string; 
+    preferredColor?: 'w' | 'b' | 'random';
+    timeMinutes?: number;
+  }) => void;
   wsStatus: 'disconnected' | 'connecting' | 'waiting' | 'connected';
   wsError: string | null;
   wsActiveGameId: string | null;
   userNickname: string;
+  wsMatchMinutes?: number;
 }
 
 const DIFFICULTIES = [
@@ -39,6 +46,7 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
   wsError,
   wsActiveGameId,
   userNickname,
+  wsMatchMinutes,
 }) => {
   const [lobbySearch, setLobbySearch] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -49,6 +57,11 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
   const [wsJoinCode, setWsJoinCode] = useState('');
   const [preferredColor, setPreferredColor] = useState<'w' | 'b' | 'random'>('random');
   const [isCopied, setIsCopied] = useState(false);
+  
+  // Configurable Match Duration state (default 10m, with learner friendly options like 20m, 30m, 45m, 60m)
+  const [matchDuration, setMatchDuration] = useState<number>(10);
+  const [isCustomDuration, setIsCustomDuration] = useState<boolean>(false);
+  const [customMinutes, setCustomMinutes] = useState<number>(25);
 
   const triggerRefresh = () => {
     setIsRefreshing(true);
@@ -151,6 +164,12 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
                 <span className="font-mono font-black text-amber-400 text-sm tracking-wider">
                   #{wsActiveGameId}
                 </span>
+                {(wsMatchMinutes || matchDuration) && (
+                  <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <span className="material-symbols-outlined text-xs">schedule</span>
+                    {wsMatchMinutes || matchDuration}m
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-neutral-400">
                 {language === 'es' ? 'Esperando a que un amigo se una con este código.' : 'Waiting for a friend to join with this code.'}
@@ -452,47 +471,212 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
                   <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                     {/* Create Side */}
                     <div className="flex flex-col justify-between p-4 bg-neutral-900/40 border border-neutral-800/40 rounded-xl space-y-4">
-                      <div>
-                        <h4 className="text-xs font-bold text-neutral-200">
-                          {language === 'es' ? '1. Crear una partida' : '1. Create a match'}
-                        </h4>
-                        <p className="text-[10px] text-neutral-500 mt-1">
-                          {language === 'es' 
-                            ? 'Genera un código único para compartir con un amigo y jugar de inmediato.' 
-                            : 'Generate a unique code to share with a friend and play immediately.'}
-                        </p>
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="text-xs font-bold text-neutral-200">
+                            {language === 'es' ? '1. Crear una partida' : '1. Create a match'}
+                          </h4>
+                          <p className="text-[10px] text-neutral-500 mt-0.5">
+                            {language === 'es' 
+                              ? 'Genera un código único para compartir con un amigo y jugar de inmediato.' 
+                              : 'Generate a unique code to share with a friend and play immediately.'}
+                          </p>
+                        </div>
+
+                        {/* Match Duration Selector */}
+                        <div className="space-y-2 pt-2 border-t border-neutral-800/60">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="material-symbols-outlined text-xs text-blue-400">timer</span>
+                              <span>{language === 'es' ? 'Tiempo por jugador:' : 'Time per player:'}</span>
+                            </label>
+                            <span className="text-[11px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
+                              {isCustomDuration 
+                                ? `${Math.max(1, Math.min(180, Number(customMinutes) || 10))} min` 
+                                : `${matchDuration} min`}
+                            </span>
+                          </div>
+
+                          {/* Preset buttons */}
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {[
+                              { mins: 5, label: '5m', tagEn: 'Blitz', tagEs: 'Blitz' },
+                              { mins: 10, label: '10m', tagEn: 'Rapid', tagEs: 'Rápida' },
+                              { mins: 15, label: '15m', tagEn: 'Relaxed', tagEs: 'Tranquila' },
+                              { mins: 20, label: '20m', tagEn: 'Learn', tagEs: 'Aprender' },
+                              { mins: 30, label: '30m', tagEn: 'Beginner', tagEs: 'Principiante' },
+                              { mins: 45, label: '45m', tagEn: 'Study', tagEs: 'Estudio' },
+                              { mins: 60, label: '60m', tagEn: 'Classic', tagEs: 'Clásica' },
+                            ].map((preset) => {
+                              const isSelected = !isCustomDuration && matchDuration === preset.mins;
+                              return (
+                                <button
+                                  key={preset.mins}
+                                  type="button"
+                                  onClick={() => {
+                                    setIsCustomDuration(false);
+                                    setMatchDuration(preset.mins);
+                                  }}
+                                  className={`py-1.5 px-1 rounded-lg text-center transition cursor-pointer border ${
+                                    isSelected
+                                      ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
+                                      : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-700 hover:text-white'
+                                  }`}
+                                  title={`${preset.mins} ${language === 'es' ? 'minutos' : 'minutes'} (${language === 'es' ? preset.tagEs : preset.tagEn})`}
+                                >
+                                  <div className="text-[11px] font-bold leading-tight">{preset.label}</div>
+                                  <div className={`text-[8px] uppercase tracking-tighter ${isSelected ? 'text-blue-100' : 'text-neutral-500'}`}>
+                                    {language === 'es' ? preset.tagEs : preset.tagEn}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                            
+                            {/* Custom option button */}
+                            <button
+                              type="button"
+                              onClick={() => setIsCustomDuration(true)}
+                              className={`py-1.5 px-1 rounded-lg text-center transition cursor-pointer border ${
+                                isCustomDuration
+                                  ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
+                                  : 'bg-neutral-950 text-neutral-300 border-neutral-800 hover:border-neutral-700 hover:text-white'
+                              }`}
+                              title={language === 'es' ? 'Duración personalizada' : 'Custom duration'}
+                            >
+                              <div className="text-[11px] font-bold leading-tight flex items-center justify-center gap-0.5">
+                                <span className="material-symbols-outlined text-[11px]">tune</span>
+                                <span>{language === 'es' ? 'Otro' : 'Custom'}</span>
+                              </div>
+                              <div className={`text-[8px] uppercase tracking-tighter ${isCustomDuration ? 'text-blue-100' : 'text-neutral-500'}`}>
+                                {language === 'es' ? '1-180m' : '1-180m'}
+                              </div>
+                            </button>
+                          </div>
+
+                          {/* Custom duration number stepper */}
+                          {isCustomDuration && (
+                            <div className="flex items-center gap-2 bg-neutral-950/80 p-2 rounded-lg border border-blue-500/30 animate-fade-in">
+                              <span className="text-[10px] text-neutral-400 flex-1">
+                                {language === 'es' ? 'Minutos por jugador:' : 'Minutes per player:'}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setCustomMinutes(Math.max(1, customMinutes - 5))}
+                                  className="w-6 h-6 rounded bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center font-bold text-xs"
+                                >
+                                  -
+                                </button>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={180}
+                                  value={customMinutes}
+                                  onChange={(e) => setCustomMinutes(Math.max(1, Math.min(180, Number(e.target.value) || 1)))}
+                                  className="w-14 bg-neutral-900 border border-neutral-800 rounded px-1.5 py-0.5 text-center font-mono font-bold text-xs text-blue-400 focus:outline-none focus:border-blue-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setCustomMinutes(Math.min(180, customMinutes + 5))}
+                                  className="w-6 h-6 rounded bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center font-bold text-xs"
+                                >
+                                  +
+                                </button>
+                                <span className="text-[10px] text-neutral-500 font-medium">min</span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Learner & Strategy Pedagogical Hint */}
+                          {(isCustomDuration ? customMinutes >= 20 : matchDuration >= 20) ? (
+                            <div className="flex items-start gap-1.5 text-[10px] text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 rounded-lg">
+                              <span className="material-symbols-outlined text-xs text-amber-400 mt-0.5 shrink-0">school</span>
+                              <span>
+                                {language === 'es' 
+                                  ? '¡Excelente para aprender! Da tiempo para pensar cada jugada, calcular variantes y evitar errores por apuro.' 
+                                  : 'Great for learning! Gives ample time to think through moves, calculate tactics, and play without time pressure.'}
+                              </span>
+                            </div>
+                          ) : (isCustomDuration ? customMinutes === 10 : matchDuration === 10) ? (
+                            <div className="flex items-center gap-1.5 text-[10px] text-neutral-400 bg-neutral-950/60 border border-neutral-800/40 px-2.5 py-1 rounded-lg">
+                              <span className="material-symbols-outlined text-xs text-blue-400 shrink-0">bolt</span>
+                              <span>
+                                {language === 'es' 
+                                  ? 'Ritmo clásico Rapid estándar (10 minutos).' 
+                                  : 'Classic standard Rapid tempo (10 minutes).'}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
+
                       <button
                         id="ws-create-game-btn"
-                        onClick={() => onWebSocketAction({ type: 'create', nickname: wsNickname, preferredColor })}
+                        onClick={() => {
+                          const effectiveMinutes = isCustomDuration 
+                            ? Math.max(1, Math.min(180, Number(customMinutes) || 10)) 
+                            : matchDuration;
+                          onWebSocketAction({ 
+                            type: 'create', 
+                            nickname: wsNickname, 
+                            preferredColor, 
+                            timeMinutes: effectiveMinutes 
+                          });
+                        }}
                         disabled={!wsNickname.trim()}
-                        className="w-full py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-neutral-800 disabled:text-neutral-500 text-white font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer"
+                        className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-neutral-800 disabled:text-neutral-500 text-white font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer shadow-md"
                       >
-                        {language === 'es' ? 'Crear Partida' : 'Create Game'}
+                        {language === 'es' 
+                          ? `Crear Partida (${isCustomDuration ? customMinutes : matchDuration} min)` 
+                          : `Create Game (${isCustomDuration ? customMinutes : matchDuration} min)`}
                       </button>
                     </div>
 
                     {/* Join Side */}
                     <div className="flex flex-col justify-between p-4 bg-neutral-900/40 border border-neutral-800/40 rounded-xl space-y-4">
-                      <div className="space-y-1">
-                        <h4 className="text-xs font-bold text-neutral-200">
-                          {language === 'es' ? '2. Unirse con Código' : '2. Join with Code'}
-                        </h4>
-                        <input
-                          id="ws-code-input"
-                          type="text"
-                          maxLength={5}
-                          value={wsJoinCode}
-                          onChange={(e) => setWsJoinCode(e.target.value.toUpperCase().trim())}
-                          placeholder="ABCDE"
-                          className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-1.5 text-center font-mono font-bold tracking-widest text-sm text-neutral-100 focus:outline-none focus:border-blue-500 transition mt-1"
-                        />
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="text-xs font-bold text-neutral-200">
+                            {language === 'es' ? '2. Unirse con Código' : '2. Join with Code'}
+                          </h4>
+                          <p className="text-[10px] text-neutral-500 mt-0.5">
+                            {language === 'es'
+                              ? 'Ingresa el código de 5 letras proporcionado por tu amigo.'
+                              : 'Enter the 5-letter code provided by your friend.'}
+                          </p>
+                        </div>
+
+                        <div className="space-y-1 pt-2 border-t border-neutral-800/60">
+                          <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
+                            {language === 'es' ? 'Código de 5 letras' : '5-Letter Code'}
+                          </label>
+                          <input
+                            id="ws-code-input"
+                            type="text"
+                            maxLength={5}
+                            value={wsJoinCode}
+                            onChange={(e) => setWsJoinCode(e.target.value.toUpperCase().trim())}
+                            placeholder="ABCDE"
+                            className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-center font-mono font-bold tracking-widest text-base text-neutral-100 focus:outline-none focus:border-blue-500 transition"
+                          />
+                        </div>
+
+                        {/* Note about host time control */}
+                        <div className="flex items-start gap-1.5 text-[10px] text-neutral-400 bg-neutral-950/60 border border-neutral-800/40 px-2.5 py-2 rounded-lg">
+                          <span className="material-symbols-outlined text-xs text-neutral-400 mt-0.5 shrink-0">info</span>
+                          <span>
+                            {language === 'es' 
+                              ? 'La duración del reloj (ej. 10, 20 o 30 min) es fijada por el anfitrión que creó la partida.' 
+                              : 'The clock duration (e.g. 10, 20, or 30 min) is determined by the host who created the game.'}
+                          </span>
+                        </div>
                       </div>
+
                       <button
                         id="ws-join-game-btn"
                         onClick={() => onWebSocketAction({ type: 'join', nickname: wsNickname, gameId: wsJoinCode })}
                         disabled={!wsNickname.trim() || wsJoinCode.length !== 5}
-                        className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 disabled:bg-neutral-800 disabled:text-neutral-500 text-white font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer"
+                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-neutral-800 disabled:text-neutral-500 text-white font-bold rounded-xl text-xs transition active:scale-95 cursor-pointer shadow-md"
                       >
                         {language === 'es' ? 'Unirse a Partida' : 'Join Game'}
                       </button>
@@ -540,6 +724,21 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
                         <p className="text-[10px] text-emerald-500 font-bold animate-pulse mt-1">
                           {language === 'es' ? '¡Código copiado al portapapeles!' : 'Code copied to clipboard!'}
                         </p>
+                      )}
+                    </div>
+
+                    {/* Match Time Control Info Badge */}
+                    <div className="flex items-center justify-center gap-2 text-xs font-semibold text-neutral-300 bg-neutral-900/90 py-1.5 px-3 rounded-xl border border-neutral-800">
+                      <span className="material-symbols-outlined text-sm text-blue-400">schedule</span>
+                      <span>
+                        {language === 'es'
+                          ? `Tiempo fijado: ${wsMatchMinutes || (isCustomDuration ? customMinutes : matchDuration)} min por jugador`
+                          : `Time control: ${wsMatchMinutes || (isCustomDuration ? customMinutes : matchDuration)} min per player`}
+                      </span>
+                      {(wsMatchMinutes || (isCustomDuration ? customMinutes : matchDuration)) >= 20 && (
+                        <span className="text-[9px] font-bold text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                          {language === 'es' ? 'Didáctico' : 'Learning'}
+                        </span>
                       )}
                     </div>
 

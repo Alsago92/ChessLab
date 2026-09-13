@@ -165,6 +165,7 @@ export default function App() {
   const [whiteTime, setWhiteTime] = useState<number>(600); // 10 minutes rapid by default
   const [blackTime, setBlackTime] = useState<number>(600);
   const [activeTurn, setActiveTurn] = useState<'w' | 'b'>('w');
+  const [onlineMatchMinutes, setOnlineMatchMinutes] = useState<number>(10);
 
   // Flips
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
@@ -916,6 +917,8 @@ export default function App() {
           gameId: wsActiveGameId,
           move: { from, to, promotion },
           fen: chess.fen(),
+          whiteTime,
+          blackTime,
         }));
       }
 
@@ -1142,6 +1145,11 @@ export default function App() {
           setWsActiveGameId(data.gameId);
           setOnlinePlayerColor(data.playerColor);
           setIsFlipped(data.playerColor === 'b');
+          if (data.timeMinutes) {
+            setOnlineMatchMinutes(data.timeMinutes);
+            setWhiteTime(data.timeMinutes * 60);
+            setBlackTime(data.timeMinutes * 60);
+          }
           break;
 
         case 'game-joined': {
@@ -1153,6 +1161,10 @@ export default function App() {
           setOnlinePlayerColor(data.playerColor);
           setIsFlipped(data.playerColor === 'b');
           
+          const matchMins = data.timeMinutes || 10;
+          setOnlineMatchMinutes(matchMins);
+          const matchSeconds = matchMins * 60;
+
           // Set up initial board
           const chess = new Chess(data.fen);
           chessRef.current = chess;
@@ -1166,8 +1178,8 @@ export default function App() {
           setRedoStack([]);
           setActiveMoveIndex(-1);
           setOpeningName('Standard Theory');
-          setWhiteTime(600);
-          setBlackTime(600);
+          setWhiteTime(matchSeconds);
+          setBlackTime(matchSeconds);
           setActiveTurn('w');
           setGameStatus('active');
           setWinner(null);
@@ -1188,8 +1200,8 @@ export default function App() {
           });
 
           addCoachMessage(settings.language === 'es'
-            ? `Te has unido a la partida ${data.gameId}. ¡Suerte!`
-            : `Joined match ${data.gameId}. Good luck!`);
+            ? `Te has unido a la partida ${data.gameId} (${matchMins} min por jugador). ¡Suerte!`
+            : `Joined match ${data.gameId} (${matchMins} min per player). Good luck!`);
           
           changeScreen('game');
           break;
@@ -1202,6 +1214,9 @@ export default function App() {
           setWsStatus('connected');
           setWsActiveGameId(data.gameId);
           if (data.playerColor) setOnlinePlayerColor(data.playerColor);
+          if (data.timeMinutes) {
+            setOnlineMatchMinutes(data.timeMinutes);
+          }
 
           // Restore latest position
           if (data.fen) {
@@ -1227,6 +1242,10 @@ export default function App() {
           setIsOpponentOffline(false);
           setWsStatus('connected');
           
+          const matchMins = data.timeMinutes || onlineMatchMinutes || 10;
+          setOnlineMatchMinutes(matchMins);
+          const matchSeconds = matchMins * 60;
+
           // Set up initial board
           const chess = new Chess();
           chessRef.current = chess;
@@ -1240,8 +1259,8 @@ export default function App() {
           setRedoStack([]);
           setActiveMoveIndex(-1);
           setOpeningName('Standard Theory');
-          setWhiteTime(600);
-          setBlackTime(600);
+          setWhiteTime(matchSeconds);
+          setBlackTime(matchSeconds);
           setActiveTurn('w');
           setGameStatus('active');
           setWinner(null);
@@ -1262,8 +1281,8 @@ export default function App() {
           });
 
           addCoachMessage(settings.language === 'es'
-            ? `¡El oponente ${data.opponentNickname} se ha unido! Comienza la partida.`
-            : `Opponent ${data.opponentNickname} joined! Match begins.`);
+            ? `¡El oponente ${data.opponentNickname} se ha unido! Partida a ${matchMins} min por jugador. ¡Comienza la partida!`
+            : `Opponent ${data.opponentNickname} joined! ${matchMins} min per player. Match begins!`);
 
           changeScreen('game');
           break;
@@ -1296,6 +1315,12 @@ export default function App() {
             setActiveTurn(chess.turn());
             updateEngineState();
 
+            // Sync clock times if sent by opponent
+            if (typeof data.whiteTime === 'number' && typeof data.blackTime === 'number') {
+              setWhiteTime(data.whiteTime);
+              setBlackTime(data.blackTime);
+            }
+
             // Check alerts
             if (chess.inCheck()) {
               playChessSound('check', settings.soundEffects);
@@ -1306,6 +1331,10 @@ export default function App() {
             setBoard(syncChess.board());
             setTurn(syncChess.turn());
             setActiveTurn(syncChess.turn());
+            if (typeof data.whiteTime === 'number' && typeof data.blackTime === 'number') {
+              setWhiteTime(data.whiteTime);
+              setBlackTime(data.blackTime);
+            }
           }
           break;
         }
@@ -1397,8 +1426,11 @@ export default function App() {
             setRedoStack([]);
             setActiveMoveIndex(-1);
             setOpeningName('Standard Theory');
-            setWhiteTime(600);
-            setBlackTime(600);
+            const rematchMins = data.timeMinutes || onlineMatchMinutes || 10;
+            setOnlineMatchMinutes(rematchMins);
+            const rematchSeconds = rematchMins * 60;
+            setWhiteTime(rematchSeconds);
+            setBlackTime(rematchSeconds);
             setActiveTurn('w');
             setGameStatus('active');
             setWinner(null);
@@ -1530,6 +1562,7 @@ export default function App() {
     nickname: string;
     gameId?: string;
     preferredColor?: 'w' | 'b' | 'random';
+    timeMinutes?: number;
   }) => {
     // Helper to safely close existing socket without triggering stale callbacks
     if (wsRef.current) {
@@ -1570,10 +1603,13 @@ export default function App() {
       socket.onopen = () => {
         if (wsRef.current !== socket) return;
         if (action.type === 'create') {
+          const chosenMinutes = action.timeMinutes || 10;
+          setOnlineMatchMinutes(chosenMinutes);
           socket.send(JSON.stringify({
             type: 'create-game',
             nickname: action.nickname,
             preferredColor: action.preferredColor,
+            timeMinutes: chosenMinutes,
           }));
         } else if (action.type === 'join') {
           socket.send(JSON.stringify({
@@ -1918,6 +1954,7 @@ export default function App() {
             wsError={wsError}
             wsActiveGameId={wsActiveGameId}
             userNickname={userProfile.name}
+            wsMatchMinutes={onlineMatchMinutes}
           />
         )}
 
@@ -1959,6 +1996,7 @@ export default function App() {
                 gameStatus={gameStatus}
                 language={settings.language}
                 wsActiveGameId={wsActiveGameId}
+                onlineMatchMinutes={onlineMatchMinutes}
               />
             </div>
 

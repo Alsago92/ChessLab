@@ -17,6 +17,7 @@ interface GameSession {
   black: PlayerSession | null;
   fen: string;
   moves: string[];
+  timeMinutes: number;
 }
 
 interface MatchmakingPlayer {
@@ -156,6 +157,7 @@ async function startServer() {
               moves: game.moves,
               whiteNickname: game.white?.nickname || '',
               blackNickname: game.black?.nickname || '',
+              timeMinutes: game.timeMinutes || 10,
             }));
 
             // Notify opponent
@@ -204,6 +206,7 @@ async function startServer() {
                 black: hostColor === 'b' ? hostSession : guestSession,
                 fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
                 moves: [],
+                timeMinutes: 10,
               };
 
               games.set(gameId, newGame);
@@ -224,6 +227,7 @@ async function startServer() {
                 whiteNickname: newGame.white?.nickname || '',
                 blackNickname: newGame.black?.nickname || '',
                 fen: newGame.fen,
+                timeMinutes: 10,
               });
 
               const payloadGuest = JSON.stringify({
@@ -233,6 +237,7 @@ async function startServer() {
                 whiteNickname: newGame.white?.nickname || '',
                 blackNickname: newGame.black?.nickname || '',
                 fen: newGame.fen,
+                timeMinutes: 10,
               });
 
               opponent.ws.send(payloadHost);
@@ -255,7 +260,8 @@ async function startServer() {
           }
 
           case 'create-game': {
-            const { nickname, preferredColor } = data;
+            const { nickname, preferredColor, timeMinutes } = data;
+            const parsedMinutes = Math.max(1, Math.min(180, Number(timeMinutes) || 10));
 
             // Remove from matchmaking queue if present
             matchmakingQueue = matchmakingQueue.filter(p => p.ws !== ws);
@@ -284,6 +290,7 @@ async function startServer() {
               black: assignedColor === 'b' ? session : null,
               fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
               moves: [],
+              timeMinutes: parsedMinutes,
             };
 
             games.set(gameId, newGame);
@@ -294,6 +301,7 @@ async function startServer() {
               type: 'game-created',
               gameId,
               playerColor: assignedColor,
+              timeMinutes: parsedMinutes,
             }));
             break;
           }
@@ -351,6 +359,7 @@ async function startServer() {
               whiteNickname: game.white?.nickname || '',
               blackNickname: game.black?.nickname || '',
               fen: game.fen,
+              timeMinutes: game.timeMinutes || 10,
             }));
 
             // Notify opponent if connected
@@ -361,6 +370,7 @@ async function startServer() {
                 opponentNickname: nickname,
                 whiteNickname: game.white?.nickname || '',
                 blackNickname: game.black?.nickname || '',
+                timeMinutes: game.timeMinutes || 10,
               }));
             }
             break;
@@ -371,7 +381,7 @@ async function startServer() {
             const game = games.get(sessionState.playerGameId);
             if (!game) return;
 
-            const { move, fen } = data;
+            const { move, fen, whiteTime, blackTime } = data;
             game.fen = fen;
             if (move) {
               game.moves.push(move);
@@ -384,6 +394,8 @@ async function startServer() {
                 type: 'opponent-moved',
                 move,
                 fen,
+                whiteTime,
+                blackTime,
               }));
             }
             break;
@@ -463,6 +475,7 @@ async function startServer() {
               opponent.ws.send(JSON.stringify({
                 type: 'rematch-responded',
                 accepted,
+                timeMinutes: game.timeMinutes || 10,
               }));
             }
             break;

@@ -14,6 +14,7 @@ interface LeftPanelProps {
   gameStatus: string;
   language: string;
   wsActiveGameId?: string | null;
+  onlineMatchMinutes?: number;
 }
 
 export const LeftPanel: React.FC<LeftPanelProps> = ({
@@ -28,6 +29,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   gameStatus,
   language,
   wsActiveGameId,
+  onlineMatchMinutes,
 }) => {
   // Format seconds to mm:ss or mm:ss.t if under 10 seconds
   const formatTime = (timeInSeconds: number): string => {
@@ -88,6 +90,15 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             {wsActiveGameId && (
               <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full" title="ID de Sesión">
                 #{wsActiveGameId}
+              </span>
+            )}
+            {gameMode === 'online' && Boolean(onlineMatchMinutes) && (
+              <span 
+                className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1"
+                title={language === 'es' ? `Tiempo por jugador: ${onlineMatchMinutes} min` : `Time per player: ${onlineMatchMinutes} min`}
+              >
+                <span className="material-symbols-outlined text-[12px]">schedule</span>
+                {onlineMatchMinutes}m
               </span>
             )}
           </div>
