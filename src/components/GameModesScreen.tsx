@@ -788,6 +788,32 @@ export const GameModesScreen: React.FC<GameModesScreenProps> = ({
 
       </div>
 
+      {/* Subtle Optional Support / Buy Me a Beer Footer */}
+      <div className="pt-2">
+        <div className="bg-neutral-900/70 border border-neutral-800/60 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-center sm:text-left">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+              <span className="material-symbols-outlined text-lg">sports_bar</span>
+            </div>
+            <p className="text-xs text-neutral-400 leading-snug">
+              {language === 'es'
+                ? '¿Disfrutas ChessLab? Si quieres dar las gracias, ¡invítame una cerveza!'
+                : 'Enjoying ChessLab? Want to say thanks — buy me a beer!'}
+            </p>
+          </div>
+          <a
+            id="paypal-donate-lobby-link"
+            href="https://www.paypal.com/donate?hosted_button_id=WYUEG7VFY27LS"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 rounded-xl bg-neutral-850 hover:bg-neutral-800 border border-neutral-700/70 hover:border-amber-500/40 text-neutral-200 hover:text-amber-300 text-xs font-semibold flex items-center gap-2 transition shrink-0 cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-sm text-amber-400">volunteer_activism</span>
+            <span>{language === 'es' ? 'Invitar via PayPal' : 'Buy me a beer via PayPal'}</span>
+          </a>
+        </div>
+      </div>
+
     </div>
   );
 };

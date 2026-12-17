@@ -257,6 +257,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </button>
       </div>
 
+      {/* Discreet Support Link */}
+      <div className="flex items-center justify-center pt-1">
+        <a
+          id="paypal-donate-settings-link"
+          href="https://www.paypal.com/donate?hosted_button_id=WYUEG7VFY27LS"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-amber-400 transition cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-sm">sports_bar</span>
+          <span>
+            {lang === 'es'
+              ? '¿Te gusta ChessLab? Quieres dar las gracias — invítame una cerveza'
+              : 'Want to say thanks? Buy me a beer via PayPal'}
+          </span>
+        </a>
+      </div>
+
     </div>
   );
 };
